@@ -1,41 +1,128 @@
+#!/usr/bin/env python
+"""
+批量测试所有包是否可用
+"""
 import sys
-import os
+import importlib
 
-# 添加src到Python路径，这样可以直接导入
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+# 要测试的包列表
+PACKAGES_TO_TEST = [
+    "annotated_doc",
+    "annotated_types",
+    "anyio",
+    "click",
+    "colorama",
+    "fastapi",
+    "filelock",
+    "fsspec",
+    "geographiclib",
+    "geopy",
+    "h11",
+    "idna",
+    "jinja2",
+    "joblib",
+    "markupsafe",
+    "mpmath",
+    "networkx",
+    "numpy",
+    "pandas",
+    "pydantic",
+    "pydantic_core",
+    "dateutil",
+    "pytz",
+    "redis",
+    "sklearn",
+    "scipy",
+    "setuptools",
+    "six",
+    "starlette",
+    "sympy",
+    "threadpoolctl",
+    "torch",
+    "typing_extensions",
+    "typing_inspection",
+    "tzdata",
+    "uvicorn"
+]
 
-from src.models.attention import SpatialAttention, TemporalAttention
-import torch
+# 特殊映射：PyPI名称 vs 导入名称
+SPECIAL_MAPPING = {
+    "python-dateutil": "dateutil",
+    "scikit-learn": "sklearn",
+    "typing-extensions": "typing_extensions",
+    "typing-inspection": "typing_inspection",
+}
 
 
-def 测试环境():
-    print("=== 时空推荐系统环境测试 ===")
+def test_import(package_name):
+    """测试单个包导入"""
+    # 获取实际导入名称
+    import_name = SPECIAL_MAPPING.get(package_name, package_name.replace("-", "_"))
 
-    # 测试导入
-    print("1. 测试导入自定义模块...")
-    spatial_attn = SpatialAttention(d_model=64)
-    temporal_attn = TemporalAttention(d_model=64)
-    print("   ✓ 成功导入时空注意力模块")
+    try:
+        module = importlib.import_module(import_name)
 
-    # 测试模型前向传播
-    print("2. 测试模型前向传播...")
-    test_input = torch.randn(2, 10, 64)  # [batch, seq_len, dim]
+        # 尝试获取版本信息
+        version = getattr(module, "__version__", None)
+        if version:
+            return True, f"{version}"
+        else:
+            return True, "无版本信息"
 
-    spatial_output, spatial_weights = spatial_attn(test_input, test_input, test_input)
-    print(f"   空间注意力输出形状: {spatial_output.shape}")
+    except ImportError as e:
+        return False, str(e)
+    except Exception as e:
+        return False, f"其他错误: {e}"
 
-    temporal_output, temporal_weights = temporal_attn(test_input)
-    print(f"   时间注意力输出形状: {temporal_output.shape}")
 
-    print("3. 测试数据流...")
-    print(f"   输入张量形状: {test_input.shape}")
-    print(f"   空间注意力权重形状: {spatial_weights.shape}")
-    print(f"   时间注意力权重形状: {temporal_weights.shape}")
+def main():
+    print("=" * 60)
+    print("开始测试包导入...")
+    print("=" * 60)
 
-    print("\n🎉 所有测试通过！可以开始开发时空推荐系统了。")
+    results = []
+    success_count = 0
+    fail_count = 0
 
-    return True
+    for package in PACKAGES_TO_TEST:
+        success, message = test_import(package)
+        status = "✅" if success else "❌"
+        results.append((package, status, message))
+
+        if success:
+            success_count += 1
+        else:
+            fail_count += 1
+
+    # 打印结果
+    print(f"\n测试完成: {success_count} 成功, {fail_count} 失败\n")
+
+    # 详细结果
+    max_name_len = max(len(pkg) for pkg, _, _ in results)
+
+    print("详细结果:")
+    print("-" * (max_name_len + 40))
+    for package, status, message in results:
+        if status == "✅":
+            print(f"{status} {package:{max_name_len}} - 版本: {message}")
+        else:
+            print(f"{status} {package:{max_name_len}} - 错误: {message}")
+    print("-" * (max_name_len + 40))
+
+    # 总结
+    print(f"\n📊 总结:")
+    print(f"  成功: {success_count}/{len(PACKAGES_TO_TEST)}")
+    print(f"  失败: {fail_count}/{len(PACKAGES_TO_TEST)}")
+
+    if fail_count > 0:
+        print(f"\n❌ 失败的包:")
+        for package, status, message in results:
+            if status == "❌":
+                print(f"  - {package}: {message}")
+
+    return fail_count == 0
 
 
 if __name__ == "__main__":
-    测试环境()
+    success = main()
+    sys.exit(0 if success else 1)
